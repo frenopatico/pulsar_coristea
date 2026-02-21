@@ -1,0 +1,80 @@
+---
+###############################################################################
+# Create Pulsar namespace with geo-replication enabled across all 3 clusters
+#
+# Replication path:
+#   Cluster 2 (Network A) <──> Cluster 1 (bridge, A+B) <──> Cluster 3 (Network B)
+#
+# Cluster 1 acts as the replication bridge because:
+#   - Cluster 2 can only reach Network A
+#   - Cluster 3 can only reach Network B
+#   - Cluster 1 is dual-homed and can reach both
+###############################################################################
+
+- name: Create namespace '{{ pulsar_namespace_name }}' with geo-replication
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      namespaces create {{ pulsar_namespace_name }}
+  register: create_ns
+  changed_when: "'already exists' not in create_ns.stderr"
+  failed_when:
+    - create_ns.rc != 0
+    - "'already exists' not in create_ns.stderr"
+
+- name: Set replication clusters on namespace
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      namespaces set-clusters {{ pulsar_namespace_name }}
+      --clusters {{ pulsar_replication_clusters | join(',') }}
+  register: set_clusters
+  changed_when: true
+
+- name: Verify replication clusters on namespace
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      namespaces get-clusters {{ pulsar_namespace_name }}
+  register: ns_clusters
+  changed_when: false
+
+- name: Display namespace replication clusters
+  ansible.builtin.debug:
+    var: ns_clusters.stdout_lines
+
+- name: Verify namespace policies
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      namespaces policies {{ pulsar_namespace_name }}
+  register: ns_policies
+  changed_when: false
+
+- name: Display namespace policies
+  ansible.builtin.debug:
+    var: ns_policies.stdout_lines

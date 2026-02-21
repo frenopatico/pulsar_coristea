@@ -1,0 +1,40 @@
+---
+###############################################################################
+# Create Pulsar tenant authorized across all 3 clusters
+###############################################################################
+
+- name: Create tenant '{{ pulsar_tenant }}' authorized on all clusters
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      tenants create {{ pulsar_tenant }}
+      --allowed-clusters {{ pulsar_replication_clusters | join(',') }}
+  register: create_tenant
+  changed_when: "'already exists' not in create_tenant.stderr"
+  failed_when:
+    - create_tenant.rc != 0
+    - "'already exists' not in create_tenant.stderr"
+
+- name: Verify tenant exists
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      tenants get {{ pulsar_tenant }}
+  register: tenant_info
+  changed_when: false
+
+- name: Display tenant info
+  ansible.builtin.debug:
+    var: tenant_info.stdout_lines

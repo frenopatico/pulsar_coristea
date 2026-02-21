@@ -1,0 +1,25 @@
+---
+###############################################################################
+# Pulsar Geo-Replication Setup Playbook
+#
+# Runs all steps in order against Cluster 1 (the dual-homed bridge that has
+# connectivity to both Network A and Network B).
+#
+# Usage:
+#   ansible-playbook -i inventory/hosts.yml playbooks/setup-geo-replication.yml
+###############################################################################
+
+- name: Setup Pulsar Geo-Replication across 3 OpenShift Clusters
+  hosts: cluster1
+  gather_facts: false
+  connection: local
+
+  roles:
+    # Step 1: Register all 3 clusters in the Global Configuration Store
+    - role: pulsar-cluster-register
+
+    # Step 2: Create a tenant authorized on all 3 clusters
+    - role: pulsar-tenant-setup
+
+    # Step 3: Create namespace with geo-replication enabled
+    - role: pulsar-geo-replication

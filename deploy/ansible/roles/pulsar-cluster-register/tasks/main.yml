@@ -1,0 +1,100 @@
+---
+###############################################################################
+# Register Pulsar clusters in the Global Configuration Store
+#
+# Run against Cluster 1 (which hosts the Global ZK and has access to both
+# networks). This registers all 3 clusters so every broker knows about the
+# full topology for geo-replication.
+###############################################################################
+
+- name: Wait for Cluster 1 broker to become ready
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      wait --for=condition=Ready pod/pulsar-broker-0 --timeout=300s
+  changed_when: false
+
+# ── Register Cluster 1 (dual-homed bridge) ──────────────────────────────────
+- name: Register cluster1 in Pulsar
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      clusters create cluster1
+      --url {{ pulsar_clusters.cluster1.web_service_url }}
+      --url-secure {{ pulsar_clusters.cluster1.web_service_url }}
+      --broker-url {{ pulsar_clusters.cluster1.broker_service_url }}
+      --broker-url-secure {{ pulsar_clusters.cluster1.broker_service_url }}
+  register: register_cluster1
+  changed_when: "'already exists' not in register_cluster1.stderr"
+  failed_when:
+    - register_cluster1.rc != 0
+    - "'already exists' not in register_cluster1.stderr"
+
+# ── Register Cluster 2 (Network A only) ─────────────────────────────────────
+- name: Register cluster2 in Pulsar
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      clusters create cluster2
+      --url {{ pulsar_clusters.cluster2.web_service_url }}
+      --url-secure {{ pulsar_clusters.cluster2.web_service_url }}
+      --broker-url {{ pulsar_clusters.cluster2.broker_service_url }}
+      --broker-url-secure {{ pulsar_clusters.cluster2.broker_service_url }}
+  register: register_cluster2
+  changed_when: "'already exists' not in register_cluster2.stderr"
+  failed_when:
+    - register_cluster2.rc != 0
+    - "'already exists' not in register_cluster2.stderr"
+
+# ── Register Cluster 3 (Network B only) ─────────────────────────────────────
+- name: Register cluster3 in Pulsar
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      clusters create cluster3
+      --url {{ pulsar_clusters.cluster3.web_service_url }}
+      --url-secure {{ pulsar_clusters.cluster3.web_service_url }}
+      --broker-url {{ pulsar_clusters.cluster3.broker_service_url }}
+      --broker-url-secure {{ pulsar_clusters.cluster3.broker_service_url }}
+  register: register_cluster3
+  changed_when: "'already exists' not in register_cluster3.stderr"
+  failed_when:
+    - register_cluster3.rc != 0
+    - "'already exists' not in register_cluster3.stderr"
+
+- name: Verify all clusters are registered
+  ansible.builtin.command:
+    cmd: >-
+      kubectl --context={{ kubeconfig_context | default('cluster1') }}
+      -n {{ pulsar_namespace }}
+      exec pulsar-broker-0 -- {{ pulsar_admin_bin }}
+      --admin-url {{ pulsar_clusters.cluster1.web_service_url }}
+      --tls-trust-cert {{ pulsar_tls_trust_cert }}
+      --tls-cert {{ pulsar_tls_cert }}
+      --tls-key {{ pulsar_tls_key }}
+      clusters list
+  register: clusters_list
+  changed_when: false
+
+- name: Display registered clusters
+  ansible.builtin.debug:
+    var: clusters_list.stdout_lines
