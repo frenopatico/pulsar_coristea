@@ -1,0 +1,46 @@
+---
+###############################################################################
+# Global Ansible variables for Pulsar geo-replication deployment
+###############################################################################
+
+pulsar_namespace: "pulsar"
+
+# pulsar-admin binary path (inside the broker pod or local)
+pulsar_admin_bin: "/pulsar/bin/pulsar-admin"
+
+# TLS configuration for pulsar-admin CLI
+pulsar_tls_trust_cert: "/pulsar/certs/ca/ca.crt"
+pulsar_tls_cert: "/pulsar/certs/broker/tls.crt"
+pulsar_tls_key: "/pulsar/certs/broker/tls.key"
+
+# ── Cluster definitions ──────────────────────────────────────────────────────
+# Cluster 1 is the replication bridge (dual-homed).
+# It is registered with Network-A-facing URLs for cluster2 and Network-B-facing
+# URLs for cluster3 so that each isolated cluster can reach it.
+
+pulsar_clusters:
+  cluster1:
+    web_service_url: "https://pulsar-broker.pulsar.svc.cluster.local:8443"
+    broker_service_url: "pulsar+ssl://pulsar-broker.pulsar.svc.cluster.local:6651"
+    # Cluster 1 advertised endpoints reachable from Network A (seen by cluster2)
+    web_service_url_network_a: "https://pulsar-broker-network-a.pulsar.svc.cluster.local:8443"
+    broker_service_url_network_a: "pulsar+ssl://pulsar-broker-network-a.pulsar.svc.cluster.local:6651"
+    # Cluster 1 advertised endpoints reachable from Network B (seen by cluster3)
+    web_service_url_network_b: "https://pulsar-broker-network-b.pulsar.svc.cluster.local:8443"
+    broker_service_url_network_b: "pulsar+ssl://pulsar-broker-network-b.pulsar.svc.cluster.local:6651"
+
+  cluster2:
+    web_service_url: "https://pulsar-broker.pulsar.svc.cluster.local:8443"
+    broker_service_url: "pulsar+ssl://pulsar-broker.pulsar.svc.cluster.local:6651"
+
+  cluster3:
+    web_service_url: "https://pulsar-broker.pulsar.svc.cluster.local:8443"
+    broker_service_url: "pulsar+ssl://pulsar-broker.pulsar.svc.cluster.local:6651"
+
+# ── Tenant & namespace ───────────────────────────────────────────────────────
+pulsar_tenant: "geo-tenant"
+pulsar_namespace_name: "geo-tenant/global-ns"
+pulsar_replication_clusters:
+  - cluster1
+  - cluster2
+  - cluster3
